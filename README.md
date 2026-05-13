@@ -32,8 +32,16 @@ portal using maintainable, robust, and CI-ready test automation practices.
 
 ### ✅ API Automation (Karate)
 - Health check endpoints
-- Booking-related APIs (extensible)
+- Booking-related APIs 
 - Framework structured for future data setup and teardown
+
+---
+
+#### Covered APIs:
+Note: /api/ had to be added on the URL given as otherwise ran into error 404-not found. With this, the automation covers the below api's
+- Branding: `/api/branding/`
+- Room Inventory: `/api/room/`
+- Booking Creation: `/api/booking/`
 
 ---
 
@@ -60,22 +68,62 @@ portal using maintainable, robust, and CI-ready test automation practices.
 - The homepage displays booking actions labelled **“Book now”** for each room type.
 - No element with the exact label **“Book this room”** is present in the current UI.
 
-**How this is handled in automation:**  
-- The original requirement wording is preserved using a **soft assertion**, allowing
-  the discrepancy to be reported without stopping test execution.
-- A separate **hard assertion** validates the actual user-facing behaviour by
-  confirming the visibility of **“Book now”** booking links within the Rooms section.
+**Handling in Automation:**  
+- A **soft assertion** is used for requirement wording
+- A **hard assertion** validates actual UI labels
+---
 
-This approach ensures transparency, accurate reporting, and validation of real
-user behaviour.
+
+### 🔹 2. Admin Login – Dashboard Redirection Issue
+
+**Observed Behavior:**  
+- After entering valid credentials (`admin / password`):
+  - No consistent redirect to Dashboard
+  - Dashboard heading not reliably visible
+
+**Impact:**
+- Prevents validation of login success
+- Blocks downstream validations
+
+**Decision:**
+- Treated as **application defect**, not test failure
 
 ---
 
+
+## 🔎 API Observations
+
+During API testing using Karate and Postman, the following behaviors were observed:
+
+### 🔹 1. Inconsistent API structure
+- Branding endpoint: `/api/branding/`
+- Room endpoint: `/api/room/`
+- Booking endpoint: `/api/booking/`
+
+Not all APIs follow the same response patterns or design consistency.
+
+
+---
+
+### 🔹 2. Response structure differences
+
+- Branding & Room APIs return **JSON objects**
+- Booking API returns:
+
+  ```json
+  {
+    "firstname": "Chaitali",
+    "lastname": "Diwanji",
+    ...
+  }
+
+
+---
 ## 📊 Reporting
 
 - **Playwright HTML Report** (default)
 - **Allure Report** for enhanced reporting and visual analysis
-
+- **karate-summary.html** generated at the target directory
 ---
 
 ## 🚀 CI/CD Integration
@@ -90,10 +138,16 @@ GitHub Actions pipeline includes:
 
 ## ▶️ How to Run Locally
 
-### Install dependencies & run tests
+### Install dependencies & run Playwright tests 
 ```bash
 npm install
 npx playwright install
 npx playwright test
 npx allure generate allure-results -o allure-report --clean
 npx allure open allure-report
+
+### Run Karate API tests 
+- Navigate to Karate project folder
+cd Karate
+- Run the command
+java -jar karate-2.0.6.jar src/test/java/features/
