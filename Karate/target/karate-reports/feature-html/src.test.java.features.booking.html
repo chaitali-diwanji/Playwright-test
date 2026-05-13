@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en" data-bs-theme="light">
+<head>
+    <meta charset="utf-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <link rel="stylesheet" href="../res/bootstrap.min.css"/>
+    <link rel="stylesheet" href="../res/karate-report.css"/>
+    <link rel="icon" href="../res/favicon.ico"/>
+    <script src="../res/alpine.min.js" defer></script>
+    <title>Karate Feature</title>
+    <style>
+        .sidebar {
+            position: fixed;
+            top: 56px;
+            bottom: 0;
+            left: 0;
+            width: 220px;
+            overflow-y: auto;
+            border-right: 1px solid var(--bs-border-color);
+        }
+        .main-content {
+            margin-left: 220px;
+            padding: 1rem;
+        }
+        .step-row {
+            border-bottom: 1px solid var(--bs-border-color);
+            padding: 0.25rem 0;
+            font-family: var(--bs-font-monospace);
+            font-size: 0.875rem;
+        }
+        .step-row:hover {
+            background-color: var(--bs-tertiary-bg);
+        }
+        .step-row.clickable {
+            cursor: pointer;
+        }
+        .step-logs {
+            background-color: var(--bs-dark-bg-subtle);
+            border-radius: 0.25rem;
+            margin: 0.25rem 0 0.25rem 50px;
+            padding: 0.5rem;
+            font-size: 0.8rem;
+        }
+        .nav-scenario {
+            font-size: 0.8rem;
+            padding: 0.25rem 0.5rem;
+            border-left: 3px solid transparent;
+        }
+        .nav-scenario:hover {
+            background-color: var(--bs-tertiary-bg);
+        }
+        .nav-scenario.active {
+            border-left-color: var(--bs-primary);
+            background-color: var(--bs-tertiary-bg);
+        }
+        .log-indicator {
+            font-size: 0.6rem;
+            vertical-align: middle;
+        }
+        .nested-call {
+            border-left: 3px solid var(--bs-info);
+            margin: 0.5rem 0 0.5rem 50px;
+            padding-left: 0.5rem;
+            background-color: var(--bs-tertiary-bg);
+        }
+        .nested-scenario {
+            border-radius: 0.25rem;
+            margin: 0.25rem 0;
+            padding: 0.5rem;
+            font-size: 0.85rem;
+        }
+        .nested-scenario .nested-step {
+            font-family: var(--bs-font-monospace);
+            font-size: 0.8rem;
+            padding: 0.125rem 0;
+        }
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .main-content { margin-left: 0; }
+        }
+    </style>
+</head>
+<body x-data="KarateReport.featureData()">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="../karate-summary.html">
+                <img src="../res/karate-logo.svg" alt="Karate" height="32" class="d-inline-block align-middle me-2"/>
+                <span x-text="featureSimpleName">Feature</span>
+            </a>
+            <ul class="navbar-nav ms-auto">
+                <li class="nav-item">
+                    <a class="nav-link" href="../karate-summary.html">Summary</a>
+                </li>
+            </ul>
+            <button class="btn btn-sm btn-outline-light ms-2" @click="toggleTheme()" title="Toggle theme">
+                <span x-show="theme === 'light'">&#9790;</span>
+                <span x-show="theme === 'dark'">&#9788;</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Left Sidebar -->
+    <nav class="sidebar bg-body-tertiary pt-3">
+        <div class="px-3 mb-2">
+            <small class="text-muted">Scenarios</small>
+        </div>
+        <template x-for="scenario in data.scenarios" :key="scenario.refId">
+            <a class="nav-scenario d-block text-decoration-none"
+               :class="scenario.skipped ? 'text-warning' : (scenario.passed ? 'text-success' : 'text-danger')"
+               :href="'#' + scenario.refId"
+               :title="scenario.name">
+                <span class="fw-bold" x-text="scenario.refId"></span>
+                <span x-text="scenario.name ? ' ' + truncate(scenario.name, 20) : ''"></span>
+            </a>
+        </template>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content" style="margin-top: 56px;">
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="../karate-summary.html">Summary</a></li>
+                <li class="breadcrumb-item active" aria-current="page" x-text="data.name || data.path">Feature</li>
+            </ol>
+        </nav>
+
+        <h4 x-text="data.name || 'Feature'">Feature Name</h4>
+        <p class="text-muted small" x-text="data.path">path/to/feature</p>
+
+        <!-- Scenarios -->
+        <template x-for="scenario in data.scenarios" :key="scenario.refId">
+            <div class="card mb-3" :id="scenario.refId">
+                <div class="card-header d-flex justify-content-between align-items-center py-2"
+                     :class="scenario.skipped ? 'bg-warning-subtle' : (scenario.passed ? 'bg-success-subtle' : 'bg-danger-subtle')">
+                    <span>
+                        <span class="fw-bold" x-text="scenario.refId"></span>
+                        <span x-text="scenario.name"></span>
+                        <template x-if="scenario.isOutlineExample">
+                            <span class="badge bg-info ms-1">Outline</span>
+                        </template>
+                        <template x-for="tag in scenario.tags || []" :key="tag">
+                            <span class="badge bg-secondary ms-1" x-text="tag"></span>
+                        </template>
+                    </span>
+                    <span>
+                        <small class="text-muted me-2" x-text="scenario.durationMillis + ' ms'"></small>
+                        <span x-show="scenario.skipped" class="badge bg-warning">SKIP</span>
+                        <span x-show="scenario.passed && !scenario.skipped" class="badge bg-success">PASS</span>
+                        <span x-show="!scenario.passed" class="badge bg-danger">FAIL</span>
+                    </span>
+                </div>
+                <div class="card-body p-0" x-html="renderSteps(scenario.steps)">
+                </div>
+                <!-- Scenario Error -->
+                <template x-if="scenario.error && !scenario.steps?.some(s => s.error)">
+                    <div class="card-footer bg-danger-subtle">
+                        <pre class="mb-0 small text-danger" x-text="scenario.error"></pre>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </main>
+
+    <script src="../res/bootstrap.bundle.min.js"></script>
+    <script src="../res/karate-report.js"></script>
+    <script id="karate-data" type="application/json">{
+  "path": "src/test/java/features/booking.feature",
+  "name": "Booking Creation",
+  "relativePath": "src/test/java/features/booking.feature",
+  "passed": true,
+  "durationMillis": 1538,
+  "scenarios": [
+    {
+      "name": "Create a new booking for a valid room",
+      "line": 3,
+      "passed": true,
+      "durationMillis": 1465,
+      "startTime": 1778709930499,
+      "endTime": 1778709931964,
+      "refId": "[1:3]",
+      "sectionIndex": 1,
+      "exampleIndex": -1,
+      "isOutlineExample": false,
+      "thread": "thread-3",
+      "skipped": false,
+      "steps": [
+        {
+          "prefix": "Given",
+          "keyword": "url",
+          "text": "baseUrl",
+          "line": 6,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "path",
+          "text": "'/api/room/'",
+          "line": 7,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "When",
+          "keyword": "method",
+          "text": "GET",
+          "line": 8,
+          "status": "passed",
+          "durationMillis": 1104,
+          "hasLogs": true,
+          "logs": "request:\n1 > GET https://automationintesting.online/api/room\n1 > Host: automationintesting.online\n1 > Connection: keep-alive\n1 > User-Agent: Apache-HttpClient/5.6.1 (Java/24.0.1)\n\nresponse time in milliseconds: 321\n1 < 200 GET https://automationintesting.online/api/room\n1 < Transfer-Encoding: chunked\n1 < Server: cloudflare\n1 < CF-RAY: 9fb4f70e7da1a44d-MAN\n1 < vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch\n1 < Connection: keep-alive\n1 < cf-cache-status: DYNAMIC\n1 < Date: Wed, 13 May 2026 22:05:31 GMT\n1 < x-railway-edge: railway/europe-west4-drams3a\n1 < Nel: {\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}\n1 < Report-To: {\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=6bcu7GE%2BTIBM8MpnY%2B68Tz7b0Jw39uh7ZovoMN0%2FJVd8qlRxIr3mg0LfvbfxJ5h6Y2J5xf5Y0ma%2FKDyYggeaGbCUG4pp5QSoai%2FyrhHRG9qS7JREZV1F%2BtYwEs55yWjps3%2FREOkeBtReT72b%2Fg%3D%3D\"}]}\n1 < x-railway-request-id: 4T6VRXu0SauDP_5Bss7a6g\n1 < alt-svc: h3=\":443\"; ma=86400\n1 < Content-Type: application/json\n{\n  \"rooms\": [\n    {\n      \"accessible\": true,\n      \"description\": \"Aenean porttitor mauris sit amet lacinia molestie. In posuere accumsan aliquet. Maecenas sit amet nisl massa. Interdum et malesuada fames ac ante.\",\n      \"features\": [\n        \"TV\",\n        \"WiFi\",\n        \"Safe\"\n      ],\n      \"image\": \"/images/room1.jpg\",\n      \"roomName\": \"101\",\n      \"roomPrice\": 100,\n      \"roomid\": 1,\n      \"type\": \"Single\"\n    },\n    {\n      \"accessible\": true,\n      \"description\": \"Vestibulum sollicitudin, lectus ac mollis consequat, lorem orci ultrices tellus, eleifend euismod tortor dui egestas erat. Phasellus et ipsum nisl. \",\n      \"features\": [\n        \"TV\",\n        \"Radio\",\n        \"Safe\"\n      ],\n      \"image\": \"/images/room2.jpg\",\n      \"roomName\": \"102\",\n      \"roomPrice\": 150,\n      \"roomid\": 2,\n      \"type\": \"Double\"\n    },\n    {\n      \"accessible\": true,\n      \"description\": \"Etiam metus metus, fringilla ac sagittis id, consequat vel neque. Nunc commodo quis nisl nec posuere. Etiam at accumsan ex. \",\n      \"features\": [\n        \"Radio\",\n        \"WiFi\",\n        \"Safe\"\n      ],\n      \"image\": \"/images/room3.jpg\",\n      \"roomName\": \"103\",\n      \"roomPrice\": 225,\n      \"roomid\": 3,\n      \"type\": \"Suite\"\n    }\n  ]\n}\n\nGET https://automationintesting.online/api/room\n200 (321 ms)\n",
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "Then",
+          "keyword": "status",
+          "text": "200",
+          "line": 9,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "*",
+          "keyword": "def",
+          "text": "roomId = response.rooms[0].roomid",
+          "line": 12,
+          "comments": [
+            "# Extract a valid room id"
+          ],
+          "status": "passed",
+          "durationMillis": 4,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "Given",
+          "keyword": "url",
+          "text": "baseUrl",
+          "line": 15,
+          "comments": [
+            "# Step 2: Create booking"
+          ],
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "path",
+          "text": "'api/booking/'",
+          "line": 16,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "header",
+          "text": "Content-Type = 'application/json'",
+          "line": 17,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "request",
+          "text": null,
+          "line": 18,
+          "status": "passed",
+          "durationMillis": 35,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "When",
+          "keyword": "method",
+          "text": "POST",
+          "line": 31,
+          "status": "passed",
+          "durationMillis": 303,
+          "hasLogs": true,
+          "logs": "request:\n2 > POST https://automationintesting.online/api/booking\n2 > Content-Type: application/json\n2 > Host: automationintesting.online\n2 > Content-Length: 139\n2 > Connection: keep-alive\n2 > User-Agent: Apache-HttpClient/5.6.1 (Java/24.0.1)\n{\n  \"roomid\": 1,\n  \"firstname\": \"Chaitali\",\n  \"lastname\": \"Diwanji\",\n  \"depositpaid\": true,\n  \"bookingdates\": {\n    \"checkin\": \"2026-04-01\",\n    \"checkout\": \"2026-04-21\"\n  }\n}\n\nresponse time in milliseconds: 293\n2 < 201 POST https://automationintesting.online/api/booking\n2 < Transfer-Encoding: chunked\n2 < Server: cloudflare\n2 < CF-RAY: 9fb4f710fa34a44d-MAN\n2 < vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch\n2 < Connection: keep-alive\n2 < cf-cache-status: DYNAMIC\n2 < Date: Wed, 13 May 2026 22:05:31 GMT\n2 < x-railway-edge: railway/europe-west4-drams3a\n2 < Nel: {\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}\n2 < Report-To: {\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=PJpj1i4IucPuMHEii3NsTytqNPZIxaKps7EWMyGKuo1ntYky5NuAuldTsvIL0uJ4sMSOQ%2BemUetJe%2FWtwlqocq9sZWTQH5OV8VHytcFe3qniEkEzR43MGzOtrfLzb5artlDr%2F%2Bpf66ynxUoVwA%3D%3D\"}]}\n2 < x-railway-request-id: zDHYNEQ9QIaHL-bLEuroCg\n2 < alt-svc: h3=\":443\"; ma=86400\n2 < Content-Type: application/json\n{\n  \"bookingdates\": {\n    \"checkin\": \"2026-04-01\",\n    \"checkout\": \"2026-04-21\"\n  },\n  \"bookingid\": 5,\n  \"depositpaid\": true,\n  \"firstname\": \"Chaitali\",\n  \"lastname\": \"Diwanji\",\n  \"roomid\": 1\n}\n\nPOST https://automationintesting.online/api/booking\n201 (293 ms)\n",
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "Then",
+          "keyword": "status",
+          "text": "201",
+          "line": 32,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response != null",
+          "line": 33,
+          "status": "passed",
+          "durationMillis": 5,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response.firstname == 'Chaitali'",
+          "line": 36,
+          "comments": [
+            "# Validate response structure"
+          ],
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response.lastname == 'Diwanji'",
+          "line": 37,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response.depositpaid == true",
+          "line": 38,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response.bookingdates.checkin == '#string'",
+          "line": 39,
+          "status": "passed",
+          "durationMillis": 6,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        },
+        {
+          "prefix": "And",
+          "keyword": "match",
+          "text": "response.bookingdates.checkout == '#string'",
+          "line": 40,
+          "status": "passed",
+          "durationMillis": 0,
+          "hasLogs": false,
+          "hasEmbeds": false,
+          "hasCallResults": false
+        }
+      ]
+    }
+  ]
+}</script>
+</body>
+</html>
